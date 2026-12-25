@@ -1,0 +1,14 @@
+D:\Laby\prog\8\8_net\Lab8_light\bin\Debug\net10.0\Lab8_light.exe
+D:\Laby\prog\8\8_net\Lab8_light\bin\Debug\net10.0\Lab8_light.deps.json
+D:\Laby\prog\8\8_net\Lab8_light\bin\Debug\net10.0\Lab8_light.runtimeconfig.json
+D:\Laby\prog\8\8_net\Lab8_light\bin\Debug\net10.0\Lab8_light.dll
+D:\Laby\prog\8\8_net\Lab8_light\bin\Debug\net10.0\Lab8_light.pdb
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\Lab8_light.GeneratedMSBuildEditorConfig.editorconfig
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\Lab8_light.AssemblyInfoInputs.cache
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\Lab8_light.AssemblyInfo.cs
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\Lab8_light.csproj.CoreCompileInputs.cache
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\Lab8_light.dll
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\refint\Lab8_light.dll
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\Lab8_light.pdb
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\Lab8_light.genruntimeconfig.cache
+D:\Laby\prog\8\8_net\Lab8_light\obj\Debug\net10.0\ref\Lab8_light.dll
