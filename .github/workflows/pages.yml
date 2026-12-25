@@ -1,0 +1,45 @@
+name: Build and Deploy Lab 8 Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: 'Список seed через запятую'
+        required: false
+        default: '25,108,2026,777,9001'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Generate HTML report
+        env:
+          SEEDS: ${{ inputs.seeds || '25,108,2026,777,9001' }}
+        run: dotnet run --project Lab8_light/Lab8_light.csproj -c Release -f net8.0 -- --out site --seeds "$SEEDS"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
