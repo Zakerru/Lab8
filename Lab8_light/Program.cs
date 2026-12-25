@@ -288,38 +288,71 @@ namespace Lab8
                 x.Right = y;
                 y.Parent = x;
             }
+
+            public string ValidateInvariants()
+            {
+                if (Root == null) return "empty (valid)";
+                if (Root.Color != RbColor.Black) return "FAIL: root is not black";
+
+                bool noRedRed = true;
+                int expectedBlackHeight = -1;
+                bool blackHeightOk = true;
+
+                void Dfs(RbNode? node, RbColor parentColor, int blackCount)
+                {
+                    if (node == null)
+                    {
+                        if (expectedBlackHeight == -1) expectedBlackHeight = blackCount;
+                        else if (expectedBlackHeight != blackCount) blackHeightOk = false;
+                        return;
+                    }
+
+                    if (node.Color == RbColor.Red && parentColor == RbColor.Red)
+                        noRedRed = false;
+
+                    int nextBlack = blackCount + (node.Color == RbColor.Black ? 1 : 0);
+                    Dfs(node.Left, node.Color, nextBlack);
+                    Dfs(node.Right, node.Color, nextBlack);
+                }
+
+                Dfs(Root, RbColor.Black, 0);
+                return noRedRed && blackHeightOk
+                    ? $"OK (blackHeight={expectedBlackHeight}, noRedRed=true)"
+                    : $"FAIL (noRedRed={noRedRed}, blackHeightOk={blackHeightOk})";
+            }
         }
 
         private sealed class AnalysisResult
         {
-            public int Seed;
-            public List<int> RawValues = new List<int>();
-            public long Sum;
-            public string ProductMult3 = "none";
-            public double Average;
-            public int CountX;
-            public int MaxValue;
-            public int MaxCount;
-            public bool HasDuplicates;
-            public int MaxFrequency;
-            public bool IsSymmetric;
-            public bool IsBst;
-            public List<int> BstLeavesSorted = new List<int>();
-            public int NegCount;
-            public int PosCount;
-            public List<int> UnequalSubtreeCountNodes = new List<int>();
-            public List<int> UnequalSubtreeHeightNodes = new List<int>();
-            public List<List<int>> MinWeightRootToLeafPaths = new List<List<int>>();
-            public int MinWeightSum;
-            public int LastPositiveLevel = -1;
-            public List<string> LevelStats = new List<string>();
-            public long OddLevelsSum;
-            public int MinLeafToLeafPath;
-            public int MaxLeafToLeafPath;
-            public int RemovedForStrictBinary;
-            public List<int> InOrder = new List<int>();
-            public List<int> PreOrder = new List<int>();
-            public List<int> PostOrder = new List<int>();
+            public int Seed { get; set; }
+            public List<int> RawValues { get; set; } = new List<int>();
+            public long Sum { get; set; }
+            public string ProductMult3 { get; set; } = "none";
+            public double Average { get; set; }
+            public int CountX { get; set; }
+            public int MaxValue { get; set; }
+            public int MaxCount { get; set; }
+            public bool HasDuplicates { get; set; }
+            public int MaxFrequency { get; set; }
+            public bool IsSymmetric { get; set; }
+            public bool IsBst { get; set; }
+            public string RbInvariants { get; set; } = "unknown";
+            public List<int> BstLeavesSorted { get; set; } = new List<int>();
+            public int NegCount { get; set; }
+            public int PosCount { get; set; }
+            public List<int> UnequalSubtreeCountNodes { get; set; } = new List<int>();
+            public List<int> UnequalSubtreeHeightNodes { get; set; } = new List<int>();
+            public List<List<int>> MinWeightRootToLeafPaths { get; set; } = new List<List<int>>();
+            public int MinWeightSum { get; set; }
+            public int LastPositiveLevel { get; set; } = -1;
+            public List<string> LevelStats { get; set; } = new List<string>();
+            public long OddLevelsSum { get; set; }
+            public int MinLeafToLeafPath { get; set; }
+            public int MaxLeafToLeafPath { get; set; }
+            public int RemovedForStrictBinary { get; set; }
+            public List<int> InOrder { get; set; } = new List<int>();
+            public List<int> PreOrder { get; set; } = new List<int>();
+            public List<int> PostOrder { get; set; } = new List<int>();
         }
 
         private sealed class DatasetBundle
@@ -328,6 +361,12 @@ namespace Lab8
             public AnalysisResult Analysis { get; set; } = new AnalysisResult();
             public Dictionary<string, string> Svgs { get; set; } = new Dictionary<string, string>();
         }
+
+        private static readonly JsonSerializerOptions JsonOpts = new JsonSerializerOptions
+        {
+            WriteIndented = false,
+            PropertyNamingPolicy = null
+        };
 
         private static void Main(string[] args)
         {
@@ -360,11 +399,10 @@ namespace Lab8
             string jsonPath = Path.Combine(outDir, "data.json");
             string htmlPath = Path.Combine(outDir, "index.html");
 
-            var jsonOpts = new JsonSerializerOptions { WriteIndented = false };
-            string jsonPayload = JsonSerializer.Serialize(bundles, jsonOpts);
+            string jsonPayload = JsonSerializer.Serialize(bundles, JsonOpts);
             File.WriteAllText(jsonPath, jsonPayload, Encoding.UTF8);
 
-            string html = BuildHtmlPage(bundles);
+            string html = BuildHtmlPage(bundles, jsonPayload);
             File.WriteAllText(htmlPath, html, Encoding.UTF8);
 
             Console.WriteLine($"Generated {bundles.Count} datasets -> {htmlPath}");
@@ -396,21 +434,21 @@ namespace Lab8
             TreeNode? strictRoot = PruneToStrictBinary(CloneTree(bstRoot), ref removed);
 
             RedBlackTree rbTree = RedBlackTree.FromBPlus(bPlus);
-            AnalysisResult analysis = Analyze(seed, bstRoot, values, neg.Length, nonNeg.Length, removed);
+            AnalysisResult analysis = Analyze(seed, bstRoot, values, neg.Length, nonNeg.Length, removed, rbTree);
 
             Dictionary<string, string> svgs = new Dictionary<string, string>
             {
-                ["bst"] = RenderBinarySvg(bstRoot, "#2d6cdf"),
-                ["neg"] = RenderBinarySvg(negBalanced, "#1f7a8c"),
-                ["pos"] = RenderBinarySvg(posBalanced, "#2b6cb0"),
-                ["strict"] = RenderBinarySvg(strictRoot, "#5a67d8"),
+                ["bst"] = RenderBinarySvg(bstRoot, _ => "#2d6cdf"),
+                ["neg"] = RenderBinarySvg(negBalanced, _ => "#1f7a8c"),
+                ["pos"] = RenderBinarySvg(posBalanced, _ => "#2b6cb0"),
+                ["strict"] = RenderBinarySvg(strictRoot, _ => "#5a67d8"),
                 ["bplus"] = RenderBPlusSvg(bPlus.Root),
                 ["rb"] = RenderRbSvg(rbTree.Root)
             };
 
             return new DatasetBundle
             {
-                Seed = seed,
+                Seed = analysis.Seed,
                 Analysis = analysis,
                 Svgs = svgs
             };
@@ -621,7 +659,8 @@ namespace Lab8
             List<int> values,
             int negCount,
             int posCount,
-            int removed)
+            int removed,
+            RedBlackTree rbTree)
         {
             AnalysisResult res = new AnalysisResult
             {
@@ -629,7 +668,8 @@ namespace Lab8
                 RawValues = new List<int>(values),
                 NegCount = negCount,
                 PosCount = posCount,
-                RemovedForStrictBinary = removed
+                RemovedForStrictBinary = removed,
+                RbInvariants = rbTree.ValidateInvariants()
             };
             if (root == null || values.Count == 0) return res;
 
@@ -715,103 +755,90 @@ namespace Lab8
             CollectImbalances(node.Right, res);
         }
 
-        private static string RenderBinarySvg(TreeNode? root, string fillHex)
+        private sealed record LayoutNode<T>(T Ref, int Value, int X, int Y, LayoutNode<T>? Left, LayoutNode<T>? Right, string FillHex);
+
+        private static string RenderBinarySvg(TreeNode? root, Func<TreeNode, string> colorSelector)
         {
-            if (root == null) return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"120\"><text x=\"20\" y=\"60\" fill=\"#666\">Empty tree</text></svg>";
+            if (root == null)
+                return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"120\"><text x=\"20\" y=\"60\" fill=\"#666\">Empty tree</text></svg>";
 
             const int stepX = 56;
             const int stepY = 76;
             const int pad = 42;
             const int r = 17;
 
-            var pos = new Dictionary<TreeNode, (int x, int y)>();
             int nextSlot = 0;
             int maxDepth = 0;
+            var all = new List<LayoutNode<TreeNode>>();
 
-            void Assign(TreeNode? n, int depth)
+            LayoutNode<TreeNode>? Build(TreeNode? n, int depth)
             {
-                if (n == null) return;
+                if (n == null) return null;
                 if (depth > maxDepth) maxDepth = depth;
-                Assign(n.Left, depth + 1);
-                pos[n] = (pad + nextSlot * stepX, pad + depth * stepY);
+                var left = Build(n.Left, depth + 1);
+                int x = pad + nextSlot * stepX;
+                int y = pad + depth * stepY;
                 nextSlot++;
-                Assign(n.Right, depth + 1);
+                var right = Build(n.Right, depth + 1);
+                var ln = new LayoutNode<TreeNode>(n, n.Value, x, y, left, right, colorSelector(n));
+                all.Add(ln);
+                return ln;
             }
 
-            Assign(root, 0);
-            int w = pad * 2 + Math.Max(1, nextSlot) * stepX;
-            int h = pad * 2 + (maxDepth + 1) * stepY;
-
-            StringBuilder sb = new StringBuilder();
-            sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">");
-
-            foreach (var kv in pos)
-            {
-                TreeNode n = kv.Key;
-                var (x, y) = kv.Value;
-                if (n.Left != null && pos.TryGetValue(n.Left, out var pl))
-                    sb.Append($"<line x1=\"{x}\" y1=\"{y}\" x2=\"{pl.x}\" y2=\"{pl.y}\" stroke=\"#64748b\" stroke-width=\"1.5\"/>");
-                if (n.Right != null && pos.TryGetValue(n.Right, out var pr))
-                    sb.Append($"<line x1=\"{x}\" y1=\"{y}\" x2=\"{pr.x}\" y2=\"{pr.y}\" stroke=\"#64748b\" stroke-width=\"1.5\"/>");
-            }
-
-            foreach (var kv in pos)
-            {
-                var (x, y) = kv.Value;
-                sb.Append($"<circle cx=\"{x}\" cy=\"{y}\" r=\"{r}\" fill=\"{fillHex}\" stroke=\"#0f172a\" stroke-width=\"1.2\"/>");
-                sb.Append($"<text x=\"{x}\" y=\"{y + 4}\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"Segoe UI,sans-serif\" font-size=\"11\" font-weight=\"700\">{kv.Key.Value}</text>");
-            }
-
-            sb.Append("</svg>");
-            return sb.ToString();
+            Build(root, 0);
+            return BuildTreeSvg(all, pad * 2 + Math.Max(1, nextSlot) * stepX, pad * 2 + (maxDepth + 1) * stepY, r);
         }
 
         private static string RenderRbSvg(RbNode? root)
         {
-            if (root == null) return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"120\"><text x=\"20\" y=\"60\" fill=\"#666\">Empty RB tree</text></svg>";
+            if (root == null)
+                return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"120\"><text x=\"20\" y=\"60\" fill=\"#666\">Empty RB tree</text></svg>";
 
             const int stepX = 56;
             const int stepY = 76;
             const int pad = 42;
             const int r = 17;
 
-            var pos = new Dictionary<RbNode, (int x, int y)>();
             int nextSlot = 0;
             int maxDepth = 0;
+            var all = new List<LayoutNode<RbNode>>();
 
-            void Assign(RbNode? n, int depth)
+            LayoutNode<RbNode>? Build(RbNode? n, int depth)
             {
-                if (n == null) return;
+                if (n == null) return null;
                 if (depth > maxDepth) maxDepth = depth;
-                Assign(n.Left, depth + 1);
-                pos[n] = (pad + nextSlot * stepX, pad + depth * stepY);
+                var left = Build(n.Left, depth + 1);
+                int x = pad + nextSlot * stepX;
+                int y = pad + depth * stepY;
                 nextSlot++;
-                Assign(n.Right, depth + 1);
+                var right = Build(n.Right, depth + 1);
+                string fill = n.Color == RbColor.Red ? "#d73a4a" : "#24292f";
+                var ln = new LayoutNode<RbNode>(n, n.Value, x, y, left, right, fill);
+                all.Add(ln);
+                return ln;
             }
 
-            Assign(root, 0);
-            int w = pad * 2 + Math.Max(1, nextSlot) * stepX;
-            int h = pad * 2 + (maxDepth + 1) * stepY;
+            Build(root, 0);
+            return BuildTreeSvg(all, pad * 2 + Math.Max(1, nextSlot) * stepX, pad * 2 + (maxDepth + 1) * stepY, r);
+        }
 
+        private static string BuildTreeSvg<T>(List<LayoutNode<T>> nodes, int w, int h, int r) where T : class
+        {
             StringBuilder sb = new StringBuilder();
             sb.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">");
 
-            foreach (var kv in pos)
+            foreach (var n in nodes)
             {
-                RbNode n = kv.Key;
-                var (x, y) = kv.Value;
-                if (n.Left != null && pos.TryGetValue(n.Left, out var pl))
-                    sb.Append($"<line x1=\"{x}\" y1=\"{y}\" x2=\"{pl.x}\" y2=\"{pl.y}\" stroke=\"#475569\" stroke-width=\"1.5\"/>");
-                if (n.Right != null && pos.TryGetValue(n.Right, out var pr))
-                    sb.Append($"<line x1=\"{x}\" y1=\"{y}\" x2=\"{pr.x}\" y2=\"{pr.y}\" stroke=\"#475569\" stroke-width=\"1.5\"/>");
+                if (n.Left != null)
+                    sb.Append($"<line x1=\"{n.X}\" y1=\"{n.Y}\" x2=\"{n.Left.X}\" y2=\"{n.Left.Y}\" stroke=\"#64748b\" stroke-width=\"1.5\"/>");
+                if (n.Right != null)
+                    sb.Append($"<line x1=\"{n.X}\" y1=\"{n.Y}\" x2=\"{n.Right.X}\" y2=\"{n.Right.Y}\" stroke=\"#64748b\" stroke-width=\"1.5\"/>");
             }
 
-            foreach (var kv in pos)
+            foreach (var n in nodes)
             {
-                var (x, y) = kv.Value;
-                string fill = kv.Key.Color == RbColor.Red ? "#d73a4a" : "#24292f";
-                sb.Append($"<circle cx=\"{x}\" cy=\"{y}\" r=\"{r}\" fill=\"{fill}\" stroke=\"#0f172a\" stroke-width=\"1.2\"/>");
-                sb.Append($"<text x=\"{x}\" y=\"{y + 4}\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"Segoe UI,sans-serif\" font-size=\"11\" font-weight=\"700\">{kv.Key.Value}</text>");
+                sb.Append($"<circle cx=\"{n.X}\" cy=\"{n.Y}\" r=\"{r}\" fill=\"{n.FillHex}\" stroke=\"#0f172a\" stroke-width=\"1.2\"/>");
+                sb.Append($"<text x=\"{n.X}\" y=\"{n.Y + 4}\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"Segoe UI,sans-serif\" font-size=\"11\" font-weight=\"700\">{n.Value}</text>");
             }
 
             sb.Append("</svg>");
@@ -905,10 +932,9 @@ namespace Lab8
         private static string EscapeXml(string s) =>
             s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
-        private static string BuildHtmlPage(List<DatasetBundle> bundles)
+        private static string BuildHtmlPage(List<DatasetBundle> bundles, string jsonPayload)
         {
-            string embeddedJson = JsonSerializer.Serialize(bundles)
-                .Replace("</", "<\\/");
+            string embeddedJson = jsonPayload.Replace("</", "<\\/");
 
             return $$"""
 <!doctype html>
@@ -959,53 +985,54 @@ namespace Lab8
     DATA.forEach((d, idx) => {
       const opt = document.createElement('option');
       opt.value = String(idx);
-      opt.textContent = `seed=${d.Seed}`;
+      opt.textContent = `seed=${d.Seed ?? d.seed}`;
       seedSelect.appendChild(opt);
     });
 
     function pick(obj, ...keys) {
-    for (const k of keys) {
+      for (const k of keys) {
         if (obj && obj[k] !== undefined && obj[k] !== null) return obj[k];
-    }
-    return undefined;
+      }
+      return undefined;
     }
 
     function renderReport(a) {
-    if (!a) {
+      if (!a) {
         reportHost.textContent = 'Нет данных анализа (a is undefined).';
         return;
-    }
+      }
 
-    const seed = pick(a, 'Seed', 'seed') ?? '?';
-    const rawValues = pick(a, 'RawValues', 'rawValues') ?? [];
-    const sum = pick(a, 'Sum', 'sum') ?? 0;
-    const avg = Number(pick(a, 'Average', 'average') ?? 0).toFixed(2);
-    const prod3 = pick(a, 'ProductMult3', 'productMult3') ?? 'none';
-    const countX = pick(a, 'CountX', 'countX') ?? 0;
-    const maxVal = pick(a, 'MaxValue', 'maxValue') ?? 0;
-    const maxCnt = pick(a, 'MaxCount', 'maxCount') ?? 0;
-    const hasDup = pick(a, 'HasDuplicates', 'hasDuplicates') ?? false;
-    const maxFreq = pick(a, 'MaxFrequency', 'maxFrequency') ?? 0;
-    const isSym = pick(a, 'IsSymmetric', 'isSymmetric') ?? false;
-    const isBst = pick(a, 'IsBst', 'isBst') ?? false;
-    const leaves = pick(a, 'BstLeavesSorted', 'bstLeavesSorted') ?? [];
-    const negCnt = pick(a, 'NegCount', 'negCount') ?? 0;
-    const posCnt = pick(a, 'PosCount', 'posCount') ?? 0;
-    const diffCnt = pick(a, 'UnequalSubtreeCountNodes', 'unequalSubtreeCountNodes') ?? [];
-    const diffH = pick(a, 'UnequalSubtreeHeightNodes', 'unequalSubtreeHeightNodes') ?? [];
-    const minSum = pick(a, 'MinWeightSum', 'minWeightSum') ?? 0;
-    const paths = pick(a, 'MinWeightRootToLeafPaths', 'minWeightRootToLeafPaths') ?? [];
-    const lastPos = pick(a, 'LastPositiveLevel', 'lastPositiveLevel') ?? -1;
-    const oddSum = pick(a, 'OddLevelsSum', 'oddLevelsSum') ?? 0;
-    const minPath = pick(a, 'MinLeafToLeafPath', 'minLeafToLeafPath') ?? 0;
-    const maxPath = pick(a, 'MaxLeafToLeafPath', 'maxLeafToLeafPath') ?? 0;
-    const removed = pick(a, 'RemovedForStrictBinary', 'removedForStrictBinary') ?? 0;
-    const levels = pick(a, 'LevelStats', 'levelStats') ?? [];
-    const inOrd = pick(a, 'InOrder', 'inOrder') ?? [];
-    const preOrd = pick(a, 'PreOrder', 'preOrder') ?? [];
-    const postOrd = pick(a, 'PostOrder', 'postOrder') ?? [];
+      const seed = pick(a, 'Seed', 'seed') ?? '?';
+      const rawValues = pick(a, 'RawValues', 'rawValues') ?? [];
+      const sum = pick(a, 'Sum', 'sum') ?? 0;
+      const avg = Number(pick(a, 'Average', 'average') ?? 0).toFixed(2);
+      const prod3 = pick(a, 'ProductMult3', 'productMult3') ?? 'none';
+      const countX = pick(a, 'CountX', 'countX') ?? 0;
+      const maxVal = pick(a, 'MaxValue', 'maxValue') ?? 0;
+      const maxCnt = pick(a, 'MaxCount', 'maxCount') ?? 0;
+      const hasDup = pick(a, 'HasDuplicates', 'hasDuplicates') ?? false;
+      const maxFreq = pick(a, 'MaxFrequency', 'maxFrequency') ?? 0;
+      const isSym = pick(a, 'IsSymmetric', 'isSymmetric') ?? false;
+      const isBst = pick(a, 'IsBst', 'isBst') ?? false;
+      const rbInv = pick(a, 'RbInvariants', 'rbInvariants') ?? 'unknown';
+      const leaves = pick(a, 'BstLeavesSorted', 'bstLeavesSorted') ?? [];
+      const negCnt = pick(a, 'NegCount', 'negCount') ?? 0;
+      const posCnt = pick(a, 'PosCount', 'posCount') ?? 0;
+      const diffCnt = pick(a, 'UnequalSubtreeCountNodes', 'unequalSubtreeCountNodes') ?? [];
+      const diffH = pick(a, 'UnequalSubtreeHeightNodes', 'unequalSubtreeHeightNodes') ?? [];
+      const minSum = pick(a, 'MinWeightSum', 'minWeightSum') ?? 0;
+      const paths = pick(a, 'MinWeightRootToLeafPaths', 'minWeightRootToLeafPaths') ?? [];
+      const lastPos = pick(a, 'LastPositiveLevel', 'lastPositiveLevel') ?? -1;
+      const oddSum = pick(a, 'OddLevelsSum', 'oddLevelsSum') ?? 0;
+      const minPath = pick(a, 'MinLeafToLeafPath', 'minLeafToLeafPath') ?? 0;
+      const maxPath = pick(a, 'MaxLeafToLeafPath', 'maxLeafToLeafPath') ?? 0;
+      const removed = pick(a, 'RemovedForStrictBinary', 'removedForStrictBinary') ?? 0;
+      const levels = pick(a, 'LevelStats', 'levelStats') ?? [];
+      const inOrd = pick(a, 'InOrder', 'inOrder') ?? [];
+      const preOrd = pick(a, 'PreOrder', 'preOrder') ?? [];
+      const postOrd = pick(a, 'PostOrder', 'postOrder') ?? [];
 
-    const lines = [
+      const lines = [
         `Variant 25 | seed=${seed}, n=35, D=[-15;78], X=45, m=12`,
         `Values: ${rawValues.join(', ')}`,
         '',
@@ -1017,6 +1044,7 @@ namespace Lab8
         `Has duplicates: ${hasDup}, max freq: ${maxFreq}`,
         `Is symmetric: ${isSym}`,
         `Is BST: ${isBst}`,
+        `RB invariants: ${rbInv}`,
         `BST leaves (asc): ${leaves.join(', ')}`,
         `Balanced sets: neg=${negCnt}, non-neg=${posCnt}`,
         `Diff count nodes: ${diffCnt.join(', ')}`,
@@ -1034,15 +1062,17 @@ namespace Lab8
         'In-order:   ' + inOrd.join(' '),
         'Pre-order:  ' + preOrd.join(' '),
         'Post-order: ' + postOrd.join(' ')
-    ];
-    reportHost.textContent = lines.join('\n');
+      ];
+      reportHost.textContent = lines.join('\n');
     }
 
     function update() {
       const bundle = DATA[Number(seedSelect.value) || 0];
       const view = viewSelect.value;
-      svgHost.innerHTML = bundle.Svgs[view] || '';
-      renderReport(bundle.Analysis);
+      const svgs = bundle.Svgs || bundle.svgs || {};
+      const analysis = bundle.Analysis || bundle.analysis;
+      svgHost.innerHTML = svgs[view] || '';
+      renderReport(analysis);
     }
 
     seedSelect.addEventListener('change', update);
